@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Player, TrainingSession, Drill, Play, IndividualDevelopmentPlan, TestResult, PlayerRPERating, PersonalTraining } from '@/types';
 import { supabase } from '@/integrations/supabase/client';
 import { useTeam } from '@/contexts/TeamContext';
@@ -7,21 +8,20 @@ import { useTeam } from '@/contexts/TeamContext';
 export function initializeStorage() {}
 
 export function usePlayers() {
-  const [players, setPlayers] = useState<Player[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['players', activeTeam?.id] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setPlayers([]); setIsLoading(false); return; }
-    const { data } = await supabase
-      .from('players')
-      .select('*')
-      .eq('team_id', activeTeam.id);
-    setPlayers((data ?? []).map(dbToPlayer));
-    setIsLoading(false);
-  }, [activeTeam]);
+  const { data: players = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase.from('players').select('*').eq('team_id', activeTeam!.id);
+      return (data ?? []).map(dbToPlayer);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addPlayer = useCallback(async (player: Player) => {
     if (!activeTeam) return;
@@ -43,18 +43,20 @@ export function usePlayers() {
 }
 
 export function useGames() {
-  const [games, setGames] = useState<any[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['games', activeTeam?.id] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setGames([]); setIsLoading(false); return; }
-    const { data } = await supabase.from('games').select('*').eq('team_id', activeTeam.id);
-    setGames(data ?? []);
-    setIsLoading(false);
-  }, [activeTeam]);
+  const { data: games = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase.from('games').select('*').eq('team_id', activeTeam!.id);
+      return data ?? [];
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addGame = useCallback(async (game: any) => {
     if (!activeTeam) return;
@@ -76,21 +78,23 @@ export function useGames() {
 }
 
 export function useTrainingSessions(seasonId?: string | null) {
-  const [sessions, setSessions] = useState<TrainingSession[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam, selectedSeasonId: ctxSeasonId } = useTeam();
   const effectiveSeasonId = seasonId !== undefined ? seasonId : ctxSeasonId;
+  const queryClient = useQueryClient();
+  const queryKey = ['training_sessions', activeTeam?.id, effectiveSeasonId] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setSessions([]); setIsLoading(false); return; }
-    let query = supabase.from('training_sessions').select('*').eq('team_id', activeTeam.id).eq('is_personal', false);
-    if (effectiveSeasonId) query = query.eq('season_id', effectiveSeasonId);
-    const { data } = await query;
-    setSessions((data ?? []).map(dbToTraining));
-    setIsLoading(false);
-  }, [activeTeam, effectiveSeasonId]);
+  const { data: sessions = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      let query = supabase.from('training_sessions').select('*').eq('team_id', activeTeam!.id).eq('is_personal', false);
+      if (effectiveSeasonId) query = query.eq('season_id', effectiveSeasonId);
+      const { data } = await query;
+      return (data ?? []).map(dbToTraining);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addSession = useCallback(async (session: TrainingSession) => {
     if (!activeTeam) return;
@@ -114,18 +118,20 @@ export function useTrainingSessions(seasonId?: string | null) {
 }
 
 export function useDrills() {
-  const [drills, setDrills] = useState<Drill[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['drills', activeTeam?.id] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setDrills([]); setIsLoading(false); return; }
-    const { data } = await supabase.from('drills').select('*').eq('team_id', activeTeam.id);
-    setDrills((data ?? []).map(dbToDrill));
-    setIsLoading(false);
-  }, [activeTeam]);
+  const { data: drills = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase.from('drills').select('*').eq('team_id', activeTeam!.id);
+      return (data ?? []).map(dbToDrill);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addDrill = useCallback(async (drill: Drill) => {
     if (!activeTeam) return;
@@ -147,18 +153,20 @@ export function useDrills() {
 }
 
 export function usePlays() {
-  const [plays, setPlays] = useState<Play[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['plays', activeTeam?.id] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setPlays([]); setIsLoading(false); return; }
-    const { data } = await supabase.from('plays').select('*').eq('team_id', activeTeam.id);
-    setPlays((data ?? []).map(dbToPlay));
-    setIsLoading(false);
-  }, [activeTeam]);
+  const { data: plays = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase.from('plays').select('*').eq('team_id', activeTeam!.id);
+      return (data ?? []).map(dbToPlay);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addPlay = useCallback(async (play: Play) => {
     if (!activeTeam) return;
@@ -180,18 +188,20 @@ export function usePlays() {
 }
 
 export function useIDPs() {
-  const [idps, setIdps] = useState<IndividualDevelopmentPlan[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['idps', activeTeam?.id] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setIdps([]); setIsLoading(false); return; }
-    const { data } = await supabase.from('idps').select('*').eq('team_id', activeTeam.id);
-    setIdps((data ?? []).map(dbToIDP));
-    setIsLoading(false);
-  }, [activeTeam]);
+  const { data: idps = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase.from('idps').select('*').eq('team_id', activeTeam!.id);
+      return (data ?? []).map(dbToIDP);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addIDP = useCallback(async (idp: IndividualDevelopmentPlan) => {
     if (!activeTeam) return;
@@ -213,18 +223,20 @@ export function useIDPs() {
 }
 
 export function useTestResults() {
-  const [tests, setTests] = useState<TestResult[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['test_results', activeTeam?.id] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setTests([]); setIsLoading(false); return; }
-    const { data } = await supabase.from('test_results').select('*').eq('team_id', activeTeam.id);
-    setTests((data ?? []).map(dbToTestResult));
-    setIsLoading(false);
-  }, [activeTeam]);
+  const { data: tests = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase.from('test_results').select('*').eq('team_id', activeTeam!.id);
+      return (data ?? []).map(dbToTestResult);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addTest = useCallback(async (test: TestResult) => {
     if (!activeTeam) return;
@@ -245,112 +257,104 @@ export function useTestResults() {
   return { tests, isLoading, addTest, updateTest, deleteTest, refresh };
 }
 
-export function useWeeklyFocus() {
-  const [focus, setFocus] = useState('');
-  const { activeTeam } = useTeam();
+// ── team_settings: one shared cached row backing several hooks below. Previously each of
+// these ran its own independent `.single()` fetch of the same team_settings row — e.g.
+// Dashboard.tsx mounts useWeeklyFocus() and useCoachNotes() together, which meant two
+// separate round trips for the same row on every single dashboard visit. ──
 
-  useEffect(() => {
-    if (!activeTeam) return;
-    supabase.from('team_settings').select('weekly_focus').eq('team_id', activeTeam.id).single()
-      .then(({ data }) => setFocus(data?.weekly_focus ?? ''));
-  }, [activeTeam]);
+function useTeamSettingsRow() {
+  const { activeTeam } = useTeam();
+  const queryKey = ['team_settings', activeTeam?.id] as const;
+  const query = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase.from('team_settings').select('*').eq('team_id', activeTeam!.id).single();
+      return data as any;
+    },
+    enabled: !!activeTeam,
+  });
+  return { ...query, queryKey, activeTeam };
+}
+
+export function useWeeklyFocus() {
+  const { data, queryKey, activeTeam } = useTeamSettingsRow();
+  const queryClient = useQueryClient();
+  const focus = data?.weekly_focus ?? '';
 
   const saveFocus = useCallback(async (newFocus: string) => {
     if (!activeTeam) return;
     await supabase.from('team_settings').update({ weekly_focus: newFocus, updated_at: new Date().toISOString() })
       .eq('team_id', activeTeam.id);
-    setFocus(newFocus);
-  }, [activeTeam]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, weekly_focus: newFocus }));
+  }, [activeTeam, queryClient, queryKey]);
 
   return { focus, saveFocus };
 }
 
 export function useCoachNotes() {
-  const [notes, setNotes] = useState('');
-  const { activeTeam } = useTeam();
-
-  useEffect(() => {
-    if (!activeTeam) return;
-    supabase.from('team_settings').select('coach_notes').eq('team_id', activeTeam.id).single()
-      .then(({ data }) => setNotes(data?.coach_notes ?? ''));
-  }, [activeTeam]);
+  const { data, queryKey, activeTeam } = useTeamSettingsRow();
+  const queryClient = useQueryClient();
+  const notes = data?.coach_notes ?? '';
 
   const saveNotes = useCallback(async (newNotes: string) => {
     if (!activeTeam) return;
     await supabase.from('team_settings').update({ coach_notes: newNotes, updated_at: new Date().toISOString() })
       .eq('team_id', activeTeam.id);
-    setNotes(newNotes);
-  }, [activeTeam]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, coach_notes: newNotes }));
+  }, [activeTeam, queryClient, queryKey]);
 
   return { notes, saveNotes };
 }
 
 export function usePlayCategories() {
-  const [categories, setCategories] = useState<string[]>([]);
-  const { activeTeam } = useTeam();
-
-  useEffect(() => {
-    if (!activeTeam) return;
-    supabase.from('team_settings').select('play_categories').eq('team_id', activeTeam.id).single()
-      .then(({ data }) => setCategories(data?.play_categories ?? ['System', 'Set Play', 'Special Teams']));
-  }, [activeTeam]);
+  const { data, queryKey, activeTeam } = useTeamSettingsRow();
+  const queryClient = useQueryClient();
+  const categories = data?.play_categories ?? ['System', 'Set Play', 'Special Teams'];
 
   const addCategory = useCallback(async (category: string) => {
     if (!activeTeam) return;
     const updated = [...categories, category];
     await supabase.from('team_settings').update({ play_categories: updated }).eq('team_id', activeTeam.id);
-    setCategories(updated);
-  }, [activeTeam, categories]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, play_categories: updated }));
+  }, [activeTeam, categories, queryClient, queryKey]);
 
   const deleteCategory = useCallback(async (category: string) => {
     if (!activeTeam) return;
-    const updated = categories.filter(c => c !== category);
+    const updated = categories.filter((c: string) => c !== category);
     await supabase.from('team_settings').update({ play_categories: updated }).eq('team_id', activeTeam.id);
-    setCategories(updated);
-  }, [activeTeam, categories]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, play_categories: updated }));
+  }, [activeTeam, categories, queryClient, queryKey]);
 
   return { categories, addCategory, deleteCategory };
 }
 
 export function useTestTypes() {
   const DEFAULT_TYPES = ['Fitness', 'Skill'];
-  const [testTypes, setTestTypes] = useState<string[]>(DEFAULT_TYPES);
-  const { activeTeam } = useTeam();
-
-  useEffect(() => {
-    if (!activeTeam) return;
-    supabase.from('team_settings').select('test_types').eq('team_id', activeTeam.id).single()
-      .then(({ data }) => setTestTypes((data as any)?.test_types ?? DEFAULT_TYPES));
-  }, [activeTeam]);
+  const { data, queryKey, activeTeam } = useTeamSettingsRow();
+  const queryClient = useQueryClient();
+  const testTypes = data?.test_types ?? DEFAULT_TYPES;
 
   const addTestType = useCallback(async (type: string) => {
     if (!activeTeam) return;
     const updated = [...testTypes, type];
     await supabase.from('team_settings').update({ test_types: updated } as any).eq('team_id', activeTeam.id);
-    setTestTypes(updated);
-  }, [activeTeam, testTypes]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, test_types: updated }));
+  }, [activeTeam, testTypes, queryClient, queryKey]);
 
   const deleteTestType = useCallback(async (type: string) => {
     if (!activeTeam) return;
-    const updated = testTypes.filter(t => t !== type);
+    const updated = testTypes.filter((t: string) => t !== type);
     await supabase.from('team_settings').update({ test_types: updated } as any).eq('team_id', activeTeam.id);
-    setTestTypes(updated);
-  }, [activeTeam, testTypes]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, test_types: updated }));
+  }, [activeTeam, testTypes, queryClient, queryKey]);
 
   return { testTypes, addTestType, deleteTestType };
 }
 
 export function useGameCategories() {
-  const [categories, setCategories] = useState<string[]>([]);
-  const { activeTeam } = useTeam();
-
-  const refresh = useCallback(async () => {
-    if (!activeTeam) return;
-    const { data } = await supabase.from('team_settings').select('game_categories').eq('team_id', activeTeam.id).single();
-    setCategories(((data as any)?.game_categories ?? []) as string[]);
-  }, [activeTeam]);
-
-  useEffect(() => { refresh(); }, [refresh]);
+  const { data, queryKey, activeTeam, refetch } = useTeamSettingsRow();
+  const queryClient = useQueryClient();
+  const categories = data?.game_categories ?? [];
 
   const addCategory = useCallback(async (category: string) => {
     if (!activeTeam) return;
@@ -358,17 +362,17 @@ export function useGameCategories() {
     if (!trimmed || categories.includes(trimmed)) return;
     const updated = [...categories, trimmed];
     await supabase.from('team_settings').update({ game_categories: updated } as any).eq('team_id', activeTeam.id);
-    setCategories(updated);
-  }, [activeTeam, categories]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, game_categories: updated }));
+  }, [activeTeam, categories, queryClient, queryKey]);
 
   const deleteCategory = useCallback(async (category: string) => {
     if (!activeTeam) return;
-    const updated = categories.filter(c => c !== category);
+    const updated = categories.filter((c: string) => c !== category);
     await supabase.from('team_settings').update({ game_categories: updated } as any).eq('team_id', activeTeam.id);
-    setCategories(updated);
-  }, [activeTeam, categories]);
+    queryClient.setQueryData(queryKey, (old: any) => ({ ...old, game_categories: updated }));
+  }, [activeTeam, categories, queryClient, queryKey]);
 
-  return { categories, addCategory, deleteCategory, refresh };
+  return { categories, addCategory, deleteCategory, refresh: refetch };
 }
 
 // --- DB mapping helpers ---
@@ -648,25 +652,27 @@ function testResultUpdatesToDb(u: Partial<TestResult>) {
 // ── RPE Ratings ──────────────────────────────────────────────
 
 export function useRPERatings(playerId?: string, seasonId?: string | null) {
-  const [ratings, setRatings] = useState<PlayerRPERating[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam, selectedSeasonId: ctxSeasonId } = useTeam();
   const effectiveSeasonId = seasonId !== undefined ? seasonId : ctxSeasonId;
+  const queryClient = useQueryClient();
+  const queryKey = ['player_rpe_ratings', activeTeam?.id, playerId, effectiveSeasonId] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setRatings([]); setIsLoading(false); return; }
-    let query = supabase
-      .from('player_rpe_ratings')
-      .select('*')
-      .eq('team_id', activeTeam.id);
-    if (playerId) query = query.eq('player_id', playerId);
-    if (effectiveSeasonId) query = query.eq('season_id', effectiveSeasonId);
-    const { data } = await query;
-    setRatings((data ?? []).map(dbToRPE));
-    setIsLoading(false);
-  }, [activeTeam, playerId, effectiveSeasonId]);
+  const { data: ratings = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      let query = supabase
+        .from('player_rpe_ratings')
+        .select('*')
+        .eq('team_id', activeTeam!.id);
+      if (playerId) query = query.eq('player_id', playerId);
+      if (effectiveSeasonId) query = query.eq('season_id', effectiveSeasonId);
+      const { data } = await query;
+      return (data ?? []).map(dbToRPE);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addRating = useCallback(async (rating: Omit<PlayerRPERating, 'id' | 'createdAt'>) => {
     if (!activeTeam) return;
@@ -701,25 +707,27 @@ function dbToRPE(row: any): PlayerRPERating {
 // ── Personal Trainings (now stored in training_sessions with is_personal=true) ──
 
 export function usePersonalTrainings(playerId?: string) {
-  const [trainings, setTrainings] = useState<PersonalTraining[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['personal_trainings', activeTeam?.id, playerId] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setTrainings([]); setIsLoading(false); return; }
-    let query = supabase
-      .from('training_sessions')
-      .select('*')
-      .eq('team_id', activeTeam.id)
-      .eq('is_personal', true)
-      .order('date', { ascending: false });
-    if (playerId) query = query.eq('created_by_player_id', playerId);
-    const { data } = await query;
-    setTrainings((data ?? []).map(dbTrainingToPersonal));
-    setIsLoading(false);
-  }, [activeTeam, playerId]);
+  const { data: trainings = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      let query = supabase
+        .from('training_sessions')
+        .select('*')
+        .eq('team_id', activeTeam!.id)
+        .eq('is_personal', true)
+        .order('date', { ascending: false });
+      if (playerId) query = query.eq('created_by_player_id', playerId);
+      const { data } = await query;
+      return (data ?? []).map(dbTrainingToPersonal);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addTraining = useCallback(async (training: Omit<PersonalTraining, 'id' | 'createdAt'>) => {
     if (!activeTeam) return;
@@ -762,22 +770,24 @@ function dbTrainingToPersonal(row: any): PersonalTraining {
 // ── All Training Sessions (including personal) for history/coach views ──
 
 export function useAllTrainingSessions() {
-  const [sessions, setSessions] = useState<TrainingSession[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const { activeTeam } = useTeam();
+  const queryClient = useQueryClient();
+  const queryKey = ['all_training_sessions', activeTeam?.id] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setSessions([]); setIsLoading(false); return; }
-    const { data } = await supabase
-      .from('training_sessions')
-      .select('*')
-      .eq('team_id', activeTeam.id)
-      .order('date', { ascending: false });
-    setSessions((data ?? []).map(dbToTraining));
-    setIsLoading(false);
-  }, [activeTeam]);
+  const { data: sessions = [], isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data } = await supabase
+        .from('training_sessions')
+        .select('*')
+        .eq('team_id', activeTeam!.id)
+        .order('date', { ascending: false });
+      return (data ?? []).map(dbToTraining);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   return { sessions, isLoading, refresh };
 }

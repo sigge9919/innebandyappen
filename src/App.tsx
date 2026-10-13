@@ -28,7 +28,13 @@ import RPETrends from "./pages/RPETrends";
 import ResetPassword from "./pages/ResetPassword";
 import Landing from "./pages/Landing";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      staleTime: 30_000,
+    },
+  },
+});
 
 const App = () => (
   <QueryClientProvider client={queryClient}>

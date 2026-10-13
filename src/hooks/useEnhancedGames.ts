@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { 
   EnhancedGame, 
   GameEvent, 
@@ -30,19 +31,23 @@ import { supabase } from '@/integrations/supabase/client';
 import { useTeam } from '@/contexts/TeamContext';
 
 export function useEnhancedGames(seasonId?: string | null) {
-  const [games, setGames] = useState<EnhancedGame[]>([]);
   const { activeTeam, selectedSeasonId: ctxSeasonId } = useTeam();
   const effectiveSeasonId = seasonId !== undefined ? seasonId : ctxSeasonId;
+  const queryClient = useQueryClient();
+  const queryKey = ['enhanced_games', activeTeam?.id, effectiveSeasonId] as const;
 
-  const refresh = useCallback(async () => {
-    if (!activeTeam) { setGames([]); return; }
-    let query = supabase.from('games').select('*').eq('team_id', activeTeam.id);
-    if (effectiveSeasonId) query = query.eq('season_id', effectiveSeasonId);
-    const { data } = await query;
-    setGames((data ?? []).map(dbToEnhancedGame));
-  }, [activeTeam, effectiveSeasonId]);
+  const { data: games = [] } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      let query = supabase.from('games').select('*').eq('team_id', activeTeam!.id);
+      if (effectiveSeasonId) query = query.eq('season_id', effectiveSeasonId);
+      const { data } = await query;
+      return (data ?? []).map(dbToEnhancedGame);
+    },
+    enabled: !!activeTeam,
+  });
 
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(() => queryClient.invalidateQueries({ queryKey }), [queryClient, queryKey]);
 
   const addEnhancedGame = useCallback(async (game: EnhancedGame) => {
     if (!activeTeam) return;
