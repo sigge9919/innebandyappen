@@ -34,7 +34,7 @@ import { GameMediaSection } from '@/components/games/GameMediaSection';
 import { Period, Team, TeamStats, GameSituation } from '@/types/game';
 import { format } from 'date-fns';
 import { sv } from 'date-fns/locale';
-import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon } from 'lucide-react';
+import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon, Film } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function GameDetail() {
@@ -155,6 +155,12 @@ export default function GameDetail() {
                 value={game.categories ?? []}
                 onChange={(next) => updateGame({ categories: next })}
               />
+            </div>
+            <div className="mt-2">
+              <Button variant="outline" size="sm" className="gap-1" onClick={() => navigate(`/games/${gameId}/video`)}>
+                <Film className="h-4 w-4" />
+                Videoanalys
+              </Button>
             </div>
           </div>
           {/* Live game controls in header */}

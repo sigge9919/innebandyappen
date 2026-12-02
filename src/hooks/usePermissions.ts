@@ -11,7 +11,8 @@ export type AppSection =
   | 'training'
   | 'playbook'
   | 'development'
-  | 'tactics';
+  | 'tactics'
+  | 'video';
 
 export const APP_SECTIONS: { key: AppSection; label: string }[] = [
   { key: 'team', label: 'Lag' },
@@ -21,6 +22,7 @@ export const APP_SECTIONS: { key: AppSection; label: string }[] = [
   { key: 'playbook', label: 'Spelbok' },
   { key: 'development', label: 'Utveckling' },
   { key: 'tactics', label: 'Taktiktavla' },
+  { key: 'video', label: 'Videoanalys' },
 ];
 
 export const CONFIGURABLE_ROLES: { key: TeamRole; label: string }[] = [
@@ -41,6 +43,7 @@ const DEFAULT_PERMISSIONS: PermissionsMap = {
     playbook: 'edit',
     development: 'edit',
     tactics: 'edit',
+    video: 'edit',
   },
   stats_coach: {
     team: 'view',
@@ -50,6 +53,7 @@ const DEFAULT_PERMISSIONS: PermissionsMap = {
     playbook: 'view',
     development: 'view',
     tactics: 'view',
+    video: 'edit',
   },
   viewer: {
     team: 'view',
@@ -59,6 +63,7 @@ const DEFAULT_PERMISSIONS: PermissionsMap = {
     playbook: 'view',
     development: 'view',
     tactics: 'view',
+    video: 'view',
   },
   player: {
     team: 'none',
@@ -68,6 +73,7 @@ const DEFAULT_PERMISSIONS: PermissionsMap = {
     playbook: 'none',
     development: 'none',
     tactics: 'none',
+    video: 'none',
   },
 };
 
@@ -80,9 +86,12 @@ const ROUTE_SECTION_MAP: Record<string, AppSection> = {
   '/playbook': 'playbook',
   '/development': 'development',
   '/tactics': 'tactics',
+  '/video': 'video',
 };
 
 export function routeToSection(path: string): AppSection | null {
+  // Videoanalys för en match (/games/:id/video...) styrs av videobehörigheten.
+  if (/^\/games\/[^/]+\/video(\/|$)/.test(path)) return 'video';
   for (const [route, section] of Object.entries(ROUTE_SECTION_MAP)) {
     if (path === route || path.startsWith(route + '/')) return section;
   }

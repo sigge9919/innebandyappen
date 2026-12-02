@@ -1,0 +1,67 @@
+# Videoanalys i FloorballTactix
+
+Videoanalysen kommer från analysappen (`sigge9919/workout`, mappen `innebandy/`) och är nu en del av FloorballTactix. Den använder samma inloggning, lag, spelare och matcher som resten av appen.
+
+## Vad som finns
+
+| Var | Funktion |
+|---|---|
+| Meny → **Videoanalys** (`/video`) | Lagets matcher med video, status och antal taggar. |
+| Matchsidan → **Videoanalys** (`/games/:id/video`) | Ladda upp matchvideo (hela matchen eller en fil per period), se bearbetningsstatus och ange femmor. Femmorna kan hämtas från matchens kedjor eller kopieras från senaste analyserade match. |
+| Taggning (`/games/:id/video/:videoId`) | Videospelare med kortkommandon, tidslinje med taggar och byten, knappsats med taggtyper, femma på plan, målvakt, spelsituation och synk av matchklockan. Detaljpanelen sparar direkt: för/emot, detaljval, spelare (bland de på plan), position på planskiss, klipp (±1 s, start/slut = nu, flytta taggen) och anteckning. |
+| Videoanalys → **Taggar och klipp** (`/video/settings`) | Klipplängd före/efter, periodlängd, hur länge originalfiler sparas, egna taggtyper med tangent, färg, klipplängd, detaljfält och etikett. "Uppdatera befintliga klipp" respekterar manuellt justerade klipp. |
+
+Kortkommandon i taggningen:
+
+| Tangent | Funktion |
+|---|---|
+| Mellanslag | Spela/pausa |
+| ← / → | −2 s / +2 s |
+| Skift + ← / → | −5 s / +5 s |
+| `,` / `.` | En bildruta bakåt/framåt |
+| `[` / `]` | Långsammare/snabbare (0,25×–4×) |
+| Bokstäver | Taggtyper (t.ex. S = skott, T = bolltapp) |
+| 1–9 | Femma in på plan, 0 = ingen femma |
+| Skift + 1–6 | Spelsituation: 5 mot 5, PP, BP, 4 mot 4, tom kasse vi/de |
+| Ctrl/Cmd + Z | Ångra senaste taggen |
+| Esc | Stäng detaljpanelen |
+
+## Behörighet
+
+- Huvudtränare, assisterande tränare och statistikansvarig kan ladda upp, tagga och ändra. Databasen kräver samma sak (`is_coach`).
+- Åskådare kan titta. Spelare har ingen åtkomst som standard.
+- Sektionen **Videoanalys** finns i behörighetstabellen under Laginställningar.
+
+## Databas
+
+Migrationen `supabase/migrations/20261202210000_video_analysis.sql` är körd i Supabase-projektet **Apex Floorball**. Den lägger bara till nya tabeller (`videos`, `jobs`, `events`, `clips`, `event_types`, `game_lines` m.fl.), funktioner och en trigger på `teams` som ger nya lag standardtaggar och analysinställningar. Inga befintliga tabeller ändras.
+
+- `events` är videoanalysens taggar. Livestatistiken från matchsidan ligger kvar i `games.events`.
+- Femmorna för videoanalysen ligger i `game_lines` / `game_line_members`, eftersom databasen behöver dem som rader för att räkna fram vilka som var på plan. Matchens kedjor (`games.lines`) påverkas inte.
+- Motståndarnas spelare finns inte i FloorballTactix, så spelarval och "på plan" gäller bara vårt lag. Taggar kan ändå markeras som "emot".
+
+## Driftsättning av videotjänsten
+
+Uppladdning, transkodning (ffmpeg) och uppspelningslänkar sköts av samma FastAPI-tjänst som analysappen använder (`innebandy/api` och `innebandy/worker` i `sigge9919/workout`). Den körs som en egen instans på Modal som pekar på Apex Floorball.
+
+1. **Modal-secret.** Skapa en secret som heter `floorballtactix-video` (Modal → Secrets → Custom) med samma R2-värden som `innebandy-worker`, men Apex Floorballs Supabase (nyckeln är den publika, inte hemlig):
+   ```
+   STORAGE_BACKEND=s3
+   S3_BUCKET=<samma bucket som idag går bra>
+   S3_ENDPOINT=<...>
+   S3_ACCESS_KEY_ID=<...>
+   S3_SECRET_ACCESS_KEY=<...>
+   S3_REGION=auto
+   SUPABASE_URL=https://omqgeebgodhsvmvizjjv.supabase.co
+   SUPABASE_ANON_KEY=sb_publishable_kj2QhQTVm80IrWklNczXpg_moxsvWcV
+   ```
+2. **Driftsätt** från `sigge9919/workout`:
+   ```bash
+   cd innebandy/worker
+   MODAL_APP_NAME=floorballtactix-video \
+   CORS_ORIGINS=https://floorballtactix.com,https://www.floorballtactix.com,http://localhost:8080 \
+   modal deploy modal_app.py
+   ```
+   Modal skriver ut adressen till `api`, t.ex. `https://<konto>--floorballtactix-video-api.us-east.modal.run`. Kontrollera att `<adressen>/health` svarar `{"ok":true}`. Den befintliga analysappen (`innebandy-worker`) påverkas inte.
+3. **R2 CORS.** Lägg till `https://floorballtactix.com` och `https://www.floorballtactix.com` i bucketens CORS-policy (`AllowedOrigins`). `ExposeHeaders: ["ETag"]` måste finnas kvar.
+4. **Webbappen.** Sätt miljövariabeln `VITE_VIDEO_API_URL` till adressen från steg 2 där FloorballTactix byggs, och bygg om. Utan den visar videosidorna en varning, men femmor och taggtyper går att förbereda.
