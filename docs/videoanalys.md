@@ -55,13 +55,14 @@ Uppladdning, transkodning (ffmpeg) och uppspelningslänkar sköts av samma FastA
    SUPABASE_URL=https://omqgeebgodhsvmvizjjv.supabase.co
    SUPABASE_ANON_KEY=sb_publishable_kj2QhQTVm80IrWklNczXpg_moxsvWcV
    ```
-2. **Driftsätt** från `sigge9919/workout`:
+2. **Driftsätt.** Det görs av GitHub Actions i `sigge9919/workout` (`.github/workflows/floorballtactix-video.yml`), vid varje ändring i `innebandy/api` eller `innebandy/worker` och manuellt via *Actions → FloorballTactix – videotjänst på Modal → Run workflow*. Workflowen behöver repo-secrets `MODAL_TOKEN_ID` och `MODAL_TOKEN_SECRET` (Settings → Secrets and variables → Actions). Den kontrollerar `/health` och skriver adressen i körningens sammanfattning: `https://sigge9919--floorballtactix-video-api.us-east.modal.run`. Den befintliga analysappen (`innebandy-worker`) påverkas inte.
+
+   Manuellt från en egen dator går det också:
    ```bash
    cd innebandy/worker
    MODAL_APP_NAME=floorballtactix-video \
    CORS_ORIGINS=https://floorballtactix.com,https://www.floorballtactix.com,http://localhost:8080 \
    modal deploy modal_app.py
    ```
-   Modal skriver ut adressen till `api`, t.ex. `https://<konto>--floorballtactix-video-api.us-east.modal.run`. Kontrollera att `<adressen>/health` svarar `{"ok":true}`. Den befintliga analysappen (`innebandy-worker`) påverkas inte.
 3. **R2 CORS.** Lägg till `https://floorballtactix.com` och `https://www.floorballtactix.com` i bucketens CORS-policy (`AllowedOrigins`). `ExposeHeaders: ["ETag"]` måste finnas kvar.
-4. **Webbappen.** Sätt miljövariabeln `VITE_VIDEO_API_URL` till adressen från steg 2 där FloorballTactix byggs, och bygg om. Utan den visar videosidorna en varning, men femmor och taggtyper går att förbereda.
+4. **Webbappen.** `VITE_VIDEO_API_URL` står i `.env`. Netlify läser den vid bygget så länge samma variabel inte också är satt i Netlifys inställningar. Utan den visar videosidorna en varning, men femmor och taggtyper går att förbereda.
