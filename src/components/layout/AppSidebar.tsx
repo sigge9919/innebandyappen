@@ -16,6 +16,7 @@ import {
   Plus,
   Activity,
   CreditCard,
+  Film,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -37,6 +38,7 @@ const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Översikt' },
   { to: '/team', icon: Users, label: 'Lag' },
   { to: '/games', icon: Trophy, label: 'Matcher' },
+  { to: '/video', icon: Film, label: 'Videoanalys' },
   { to: '/stats', icon: BarChart3, label: 'Statistik' },
   { to: '/training', icon: Calendar, label: 'Träning' },
   { to: '/rpe', icon: Activity, label: 'RPE-trender' },

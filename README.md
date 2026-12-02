@@ -1,4 +1,6 @@
-# Welcome to your Lovable project
+# Floorball Tactix
+
+> **Videoanalys** (uppladdning, taggning med kortkommandon och automatiska klipp) är beskriven i [docs/videoanalys.md](docs/videoanalys.md).
 
 ## Project info
 

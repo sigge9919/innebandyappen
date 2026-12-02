@@ -174,4 +174,37 @@
       radial-gradient(circle at 100% 0%, hsl(var(--primary) / 0.10), transparent 40%),
       radial-gradient(circle at 0% 100%, hsl(var(--primary) / 0.06), transparent 35%);
   }
+
+  /* Videoanalys */
+  .va-btn {
+    @apply inline-flex items-center justify-center gap-1 rounded-md border border-border bg-secondary px-3 py-1.5 text-sm font-medium text-secondary-foreground transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .va-btn-sm {
+    @apply px-2 py-1 text-xs;
+  }
+
+  .va-btn-primary {
+    @apply border-primary bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground;
+  }
+
+  .va-btn-danger {
+    @apply border-destructive/40 bg-destructive/10 text-destructive hover:bg-destructive hover:text-destructive-foreground;
+  }
+
+  .va-input {
+    @apply block w-full rounded-md border border-input bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-60;
+  }
+
+  .va-label {
+    @apply mb-1 block text-xs font-medium text-muted-foreground;
+  }
+
+  .va-card {
+    @apply rounded-xl border border-border bg-card p-4;
+  }
+
+  .va-kbd {
+    @apply inline-block min-w-[1.25rem] rounded border border-border bg-muted px-1 text-center font-mono text-[11px] leading-5 text-muted-foreground;
+  }
 }

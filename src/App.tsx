@@ -31,6 +31,10 @@ import Pricing from "./pages/Pricing";
 import Billing from "./pages/Billing";
 import BillingSuccess from "./pages/BillingSuccess";
 import BillingCancel from "./pages/BillingCancel";
+import VideoAnalysis from "./pages/VideoAnalysis";
+import VideoSettings from "./pages/VideoSettings";
+import GameVideo from "./pages/GameVideo";
+import VideoTagging from "./pages/VideoTagging";
 
 const queryClient = new QueryClient();
 
@@ -54,6 +58,10 @@ const App = () => (
                     <Route path="/team/:playerId" element={<PlayerDetail />} />
                     <Route path="/games" element={<Games />} />
                     <Route path="/games/:gameId" element={<GameDetail />} />
+                    <Route path="/games/:gameId/video" element={<GameVideo />} />
+                    <Route path="/games/:gameId/video/:videoId" element={<VideoTagging />} />
+                    <Route path="/video" element={<VideoAnalysis />} />
+                    <Route path="/video/settings" element={<VideoSettings />} />
                     <Route path="/stats" element={<Stats />} />
                     <Route path="/training" element={<Training />} />
                     <Route path="/training/session/:sessionId" element={<TrainingSessionForm />} />
