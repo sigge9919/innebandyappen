@@ -34,12 +34,14 @@ import { GameMediaSection } from '@/components/games/GameMediaSection';
 import { StatsSourceCard } from '@/components/video/StatsSourceCard';
 import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
 import { ShotMap } from '@/components/video/ShotMap';
+import { AiAnalysisCard } from '@/components/ai/AiAnalysisCard';
+import { gamePayload } from '@/lib/ai/statsPayload';
 import { useTeam } from '@/contexts/TeamContext';
 import { canEditVideo } from '@/lib/video/db';
 import { Period, Team, TeamStats, GameSituation } from '@/types/game';
 import { format } from 'date-fns';
 import { sv } from 'date-fns/locale';
-import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon, Film, Target } from 'lucide-react';
+import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon, Film, Target, Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function GameDetail() {
@@ -429,6 +431,19 @@ export default function GameDetail() {
                  'Oavgjort'}
               </p>
             </div>
+
+            {activeTeam && (
+              <CollapsibleSection title="AI-analys" icon={<Sparkles className="h-5 w-5" />}>
+                <AiAnalysisCard
+                  teamId={activeTeam.id}
+                  scope="game"
+                  gameId={game.id}
+                  title={`${game.opponent}, ${game.date} (${game.ourScore}-${game.opponentScore}, ${fromVideo ? 'videostatistik' : 'livestatistik'})`}
+                  canGenerate={canEditVideo(activeRole)}
+                  buildStats={() => gamePayload(game, players)}
+                />
+              </CollapsibleSection>
+            )}
 
             {activeTeam && (
               <StatsSourceCard

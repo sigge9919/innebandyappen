@@ -4,6 +4,11 @@ import { aggregatePlayerStats, aggregateGoalieStats, getFinishedGames } from '@/
 import { Card, CardContent } from '@/components/ui/card';
 import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
 import { ShotMap } from '@/components/video/ShotMap';
+import { AiAnalysisCard } from '@/components/ai/AiAnalysisCard';
+import { playerPayload } from '@/lib/ai/statsPayload';
+import { canEditVideo } from '@/lib/video/db';
+import { useTeam } from '@/contexts/TeamContext';
+import { usePlayers } from '@/hooks/useLocalStorage';
 import { mergeTagStats } from '@/lib/video/gameStats';
 import {
   Table,
@@ -198,6 +203,11 @@ function MatchStats({ player, games }: PlayerStatsSectionProps) {
 }
 
 export function PlayerStatsSection({ player, games }: PlayerStatsSectionProps) {
+  const { activeTeam, activeRole, selectedSeason, selectedSeasonId } = useTeam();
+  const { players } = usePlayers();
+  const finished = getFinishedGames(games);
+  const played = finished.filter(g => g.squadPlayerIds.includes(player.id));
+  const aiTitle = `${selectedSeason ? selectedSeason.name : 'Alla säsonger'}: ${played.length} matcher`;
   // Taggstatistik från matcher där videotaggningen är statistikkälla.
   const videoGames = getFinishedGames(games).filter(g => g.statsSource === 'video' && g.videoTagStats);
   const tagStats = videoGames.length ? mergeTagStats(videoGames.map(g => g.videoTagStats!)) : null;
@@ -207,6 +217,22 @@ export function PlayerStatsSection({ player, games }: PlayerStatsSectionProps) {
   return (
     <div className="space-y-4">
       <MatchStats player={player} games={games} />
+      {activeTeam && (
+        <Card>
+          <CardContent className="pt-6">
+            <AiAnalysisCard
+              teamId={activeTeam.id}
+              scope="player"
+              playerId={player.id}
+              seasonId={selectedSeasonId}
+              title={aiTitle}
+              canGenerate={canEditVideo(activeRole)}
+              buildStats={() => playerPayload(player, finished, players, aiTitle)}
+              disabledReason={played.length === 0 ? 'Spelaren har inte spelat någon färdig match i urvalet.' : undefined}
+            />
+          </CardContent>
+        </Card>
+      )}
       {tagStats && hasTags && (
         <Card>
           <CardContent className="pt-6">

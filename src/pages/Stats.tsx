@@ -6,9 +6,12 @@ import { useTeam } from '@/contexts/TeamContext';
 import { SeasonSelector } from '@/components/SeasonSelector';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { BarChart3, Users, TrendingUp, Link2, Filter, X, ClipboardList, Film } from 'lucide-react';
+import { BarChart3, Users, TrendingUp, Link2, Filter, X, ClipboardList, Film, Sparkles } from 'lucide-react';
 import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
 import { ShotMap } from '@/components/video/ShotMap';
+import { AiAnalysisCard } from '@/components/ai/AiAnalysisCard';
+import { seasonPayload } from '@/lib/ai/statsPayload';
+import { canEditVideo } from '@/lib/video/db';
 import { mergeTagStats } from '@/lib/video/gameStats';
 import { getFinishedGames } from '@/lib/seasonStats';
 import { SeasonPlayerStats } from '@/components/stats/SeasonPlayerStats';
@@ -19,13 +22,13 @@ import { LineCombinationStats } from '@/components/stats/LineCombinationStats';
 import { GameFilterDialog } from '@/components/stats/GameFilterDialog';
 import { TestStats } from '@/components/stats/TestStats';
 
-type StatsViewType = 'player' | 'team' | 'trends' | 'combos' | 'tests' | 'video';
+type StatsViewType = 'player' | 'team' | 'trends' | 'combos' | 'tests' | 'video' | 'ai';
 type TrendsSubView = 'team' | 'player';
 
 export default function Stats() {
   const { games } = useEnhancedGames();
   const { players } = usePlayers();
-  const { seasons, selectedSeasonId, setSelectedSeasonId, selectedSeason } = useTeam();
+  const { seasons, selectedSeasonId, setSelectedSeasonId, selectedSeason, activeTeam, activeRole } = useTeam();
   const [statsView, setStatsView] = useState<StatsViewType>('player');
   const [trendsSubView, setTrendsSubView] = useState<TrendsSubView>('team');
   const [selectedGameIds, setSelectedGameIds] = useState<string[]>([]);
@@ -46,6 +49,10 @@ export default function Stats() {
 
   // Taggstatistik från matcher som har videotaggning som statistikkälla.
   const videoGames = statsGames.filter(g => g.statsSource === 'video' && g.videoTagStats);
+  const sortedDates = statsGames.map(g => g.date).sort();
+  const aiTitle = `${selectedSeason ? selectedSeason.name : 'Alla säsonger'}: ${
+    selectedGameIds.length === 0 ? `alla ${statsGames.length} matcher` : `urval av ${statsGames.length} matcher`
+  }${sortedDates.length ? ` (${sortedDates[0]} – ${sortedDates[sortedDates.length - 1]})` : ''}`;
   const videoTagStats = mergeTagStats(videoGames.map(g => g.videoTagStats!));
 
   return (
@@ -97,6 +104,10 @@ export default function Stats() {
                 <Button variant={statsView === 'video' ? 'default' : 'outline'} size="sm" onClick={() => setStatsView('video')} className="gap-2">
                   <Film className="h-4 w-4" />
                   Videotaggar
+                </Button>
+                <Button variant={statsView === 'ai' ? 'default' : 'outline'} size="sm" onClick={() => setStatsView('ai')} className="gap-2">
+                  <Sparkles className="h-4 w-4" />
+                  AI-analys
                 </Button>
               </div>
 
@@ -150,6 +161,20 @@ export default function Stats() {
               <LineCombinationStats games={statsGames} players={players} />
             ) : statsView === 'tests' ? (
               <TestStats players={players} />
+            ) : statsView === 'ai' ? (
+              <div className="stat-card">
+                {activeTeam && (
+                  <AiAnalysisCard
+                    teamId={activeTeam.id}
+                    scope="season"
+                    seasonId={selectedSeasonId}
+                    title={aiTitle}
+                    canGenerate={canEditVideo(activeRole)}
+                    buildStats={() => seasonPayload(statsGames, players, aiTitle)}
+                    disabledReason={statsGames.length === 0 ? 'Det finns inga färdigspelade matcher i urvalet.' : undefined}
+                  />
+                )}
+              </div>
             ) : statsView === 'video' ? (
               <div className="stat-card">
                 {videoGames.length === 0 ? (
