@@ -236,6 +236,8 @@ export function aggregateGoalieStats(
       const eventGoalieId = e.goalieId || game.startingGoalieId;
       if (!eventGoalieId || !statsMap.has(eventGoalieId)) return;
       
+      // Målvakter som byttes in under matchen (t.ex. enligt videotaggningen) räknas också som spelade.
+      goalieIdsInGame.add(eventGoalieId);
       const stats = statsMap.get(eventGoalieId)!;
       if (e.type === 'goal') { stats.goalsAgainst++; stats.shotsAgainst++; }
       else if (e.type === 'shot_on_goal') { stats.shotsAgainst++; }

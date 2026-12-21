@@ -4,6 +4,7 @@ import { Rink } from "./Rink";
 import { fmtClock, fmtGameState, fmtVideo, ZONE_LABELS } from "@/lib/video/time";
 import type { EventPlayer, EventType, OnIce, TagEvent, VideoPlayer as Player } from "@/lib/video/types";
 import { isTemp } from "./useTaggingData";
+import { isGoalkeeper } from "@/lib/video/db";
 
 /**
  * Details for one tag. Everything saves immediately, so the coach can fill
@@ -11,7 +12,7 @@ import { isTemp } from "./useTaggingData";
  */
 export function DetailPanel({
   event, type, players, onIce, eventPlayers, currentTime,
-  onUpdate, onSetPlayer, onDelete, onClip, onPlayClip, onClose,
+  onUpdate, onSetPlayer, onSetRolePlayer, onToggleAssist, onDelete, onClip, onPlayClip, onClose,
 }: {
   event: TagEvent;
   type: EventType | undefined;
@@ -21,6 +22,8 @@ export function DetailPanel({
   currentTime: number;
   onUpdate: (patch: Partial<TagEvent>) => void;
   onSetPlayer: (playerId: string) => void;
+  onSetRolePlayer: (playerId: string, role: EventPlayer["role"]) => void;
+  onToggleAssist: (playerId: string) => void;
   onDelete: () => void;
   onClip: (start: number, end: number) => void;
   onPlayClip: () => void;
@@ -29,6 +32,13 @@ export function DetailPanel({
   const saving = isTemp(event.id);
   const fields = type?.attribute_schema?.fields ?? [];
   const primary = eventPlayers.find((p) => p.role === "primary")?.player_id;
+  const assists = eventPlayers.filter((p) => p.role === "secondary").map((p) => p.player_id);
+  const blocker = eventPlayers.find((p) => p.role === "involved")?.player_id;
+  const isShot = type?.key === "shot";
+  const outcome = event.attributes?.outcome;
+  // Våra spelare på plan (eller alla) – används för assist och blockering.
+  const ownOnCourtIds = new Set((onIce ?? []).filter((o) => o.side === "own" && !o.is_goalie).map((o) => o.player_id));
+  const ownChoices = ownOnCourtIds.size ? players.filter((p) => ownOnCourtIds.has(p.id)) : players.filter((p) => !isGoalkeeper(p));
 
   // Players to choose from: those on court for the relevant side, else everyone on that side.
   // Motståndarnas spelare finns inte i FloorballTactix, så spelarval gäller bara vårt lag.
@@ -144,6 +154,40 @@ export function DetailPanel({
           )}
         </div>
       </div>
+
+      {isShot && event.side === "own" && outcome === "goal" && (
+        <div data-testid="assist-picker">
+          <div className="va-label">Assist (max 2)</div>
+          <div className="flex flex-wrap gap-1">
+            {ownChoices.filter((p) => p.id !== primary).map((p) => (
+              <PlayerChip
+                key={p.id}
+                player={p}
+                active={assists.includes(p.id)}
+                onClick={() => onToggleAssist(p.id)}
+                disabled={saving || (!assists.includes(p.id) && assists.length >= 2)}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isShot && event.side === "opp" && outcome === "blocked" && (
+        <div data-testid="blocker-picker">
+          <div className="va-label">Blockerat av</div>
+          <div className="flex flex-wrap gap-1">
+            {ownChoices.map((p) => (
+              <PlayerChip key={p.id} player={p} active={blocker === p.id} onClick={() => onSetRolePlayer(p.id, "involved")} disabled={saving} />
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isShot && !outcome && (
+        <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200">
+          Välj utfall – skott utan utfall räknas inte i matchstatistiken.
+        </div>
+      )}
 
       {(type?.asks_position ?? true) && (
         <div>

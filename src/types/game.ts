@@ -1,4 +1,5 @@
 // Game-specific types for live tracking
+import type { StatsSource, VideoTagStats } from '@/lib/video/gameStats';
 
 export type GameStatus = 'Not Started' | 'Live' | 'Finished';
 export type Period = '1' | '2' | '3' | 'OT';
@@ -136,6 +137,12 @@ export interface EnhancedGame {
 
   // Post-game media (photos/videos)
   mediaFiles?: GameMedia[];
+
+  // Varifrån statistiken kommer. 'video' = räknad ur videotaggarna; då ligger
+  // livestatistiken kvar i liveStats och sparas inte över.
+  statsSource?: StatsSource;
+  liveStats?: Pick<EnhancedGame, 'events' | 'penalties' | 'playerStats' | 'ourScore' | 'opponentScore' | 'squadPlayerIds'>;
+  videoTagStats?: VideoTagStats;
 }
 
 // Helper to create empty team stats

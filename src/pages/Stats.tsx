@@ -6,7 +6,9 @@ import { useTeam } from '@/contexts/TeamContext';
 import { SeasonSelector } from '@/components/SeasonSelector';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { BarChart3, Users, TrendingUp, Link2, Filter, X, ClipboardList } from 'lucide-react';
+import { BarChart3, Users, TrendingUp, Link2, Filter, X, ClipboardList, Film } from 'lucide-react';
+import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
+import { mergeTagStats } from '@/lib/video/gameStats';
 import { getFinishedGames } from '@/lib/seasonStats';
 import { SeasonPlayerStats } from '@/components/stats/SeasonPlayerStats';
 import { SeasonTeamStats } from '@/components/stats/SeasonTeamStats';
@@ -16,7 +18,7 @@ import { LineCombinationStats } from '@/components/stats/LineCombinationStats';
 import { GameFilterDialog } from '@/components/stats/GameFilterDialog';
 import { TestStats } from '@/components/stats/TestStats';
 
-type StatsViewType = 'player' | 'team' | 'trends' | 'combos' | 'tests';
+type StatsViewType = 'player' | 'team' | 'trends' | 'combos' | 'tests' | 'video';
 type TrendsSubView = 'team' | 'player';
 
 export default function Stats() {
@@ -40,6 +42,10 @@ export default function Stats() {
     : allFinished.filter(g => selectedGameIds.includes(g.id));
 
   const selectedGames = allFinished.filter(g => selectedGameIds.includes(g.id));
+
+  // Taggstatistik från matcher som har videotaggning som statistikkälla.
+  const videoGames = statsGames.filter(g => g.statsSource === 'video' && g.videoTagStats);
+  const videoTagStats = mergeTagStats(videoGames.map(g => g.videoTagStats!));
 
   return (
     <AppLayout>
@@ -86,6 +92,10 @@ export default function Stats() {
                 <Button variant={statsView === 'tests' ? 'default' : 'outline'} size="sm" onClick={() => setStatsView('tests')} className="gap-2">
                   <ClipboardList className="h-4 w-4" />
                   Tester
+                </Button>
+                <Button variant={statsView === 'video' ? 'default' : 'outline'} size="sm" onClick={() => setStatsView('video')} className="gap-2">
+                  <Film className="h-4 w-4" />
+                  Videotaggar
                 </Button>
               </div>
 
@@ -139,6 +149,16 @@ export default function Stats() {
               <LineCombinationStats games={statsGames} players={players} />
             ) : statsView === 'tests' ? (
               <TestStats players={players} />
+            ) : statsView === 'video' ? (
+              <div className="stat-card">
+                {videoGames.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    Inga matcher använder videotaggning som statistikkälla. Välj det under Videoanalys för en match.
+                  </p>
+                ) : (
+                  <VideoTagStatsView stats={videoTagStats} players={players} gamesCount={videoGames.length} />
+                )}
+              </div>
             ) : (
               <div className="space-y-4">
                 <div className="flex gap-2">
