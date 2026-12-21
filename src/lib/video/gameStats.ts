@@ -26,6 +26,9 @@ export interface StatTag {
   opp_goalie: boolean | null;
   attributes: Record<string, string> | null;
   video_t: number;
+  /** Position i meter, vårt lag anfaller åt höger (x = 40). */
+  x_m?: number | null;
+  y_m?: number | null;
   players: { player_id: string; role: "primary" | "secondary" | "involved" | "goalie" }[];
   on_ice: { player_id: string; side: "own" | "opp"; is_goalie: boolean }[];
 }
@@ -61,8 +64,25 @@ export interface VideoTagPlayerStat {
   defensiveBlocks: number;
 }
 
+export type ShotOutcome = "goal" | "saved" | "wide" | "blocked";
+
+/** Ett skott för skottkartan, alltid som om skytten anfaller åt höger. */
+export interface ShotPoint {
+  id: string;
+  gameId: string;
+  side: "own" | "opp";
+  outcome: ShotOutcome | null;
+  /** Skytt (bara vårt lag). */
+  playerId?: string;
+  /** Normaliserad position; motståndarnas skott speglas. Saknas om ingen position taggats. */
+  x?: number;
+  y?: number;
+  zone?: ShotZone;
+}
+
 export interface VideoTagStats {
   tagCount: number;
+  shots: ShotPoint[];
   types: VideoTagTypeStat[];
   players: VideoTagPlayerStat[];
   /** Skott utan utfall räknas inte in i skottstatistiken. */
@@ -86,6 +106,11 @@ const SHOT_OUTCOME: Record<string, LiveEventType> = {
   wide: "shot_off_goal",
   blocked: "shot_blocked",
 };
+
+/** Utfall som livetyp, eller undefined om utfall saknas eller är okänt. */
+function outcomeType(o: string | undefined): LiveEventType | undefined {
+  return o && Object.prototype.hasOwnProperty.call(SHOT_OUTCOME, o) ? SHOT_OUTCOME[o] : undefined;
+}
 
 const PENALTY_MINUTES: Record<string, number> = { "2": 2, "2+2": 4, "5": 5, "10": 10 };
 
@@ -123,6 +148,97 @@ export function matchLine(onIceIds: string[], lines: GameLine[]): string | undef
     }
   }
   return bestScore >= 2 && !tie ? best : undefined;
+}
+
+
+// ---------------------------------------------------------------- skottzoner
+
+export type ShotZone = "goal_area" | "slot" | "left_wing" | "right_wing" | "high_slot" | "left_point" | "right_point" | "behind" | "own_half";
+
+/** Zoner på anfallshalvan (skytten anfaller åt höger, mål vid x = 36,5). */
+export const SHOT_ZONES: { key: ShotZone; label: string }[] = [
+  { key: "goal_area", label: "Målområdet" },
+  { key: "slot", label: "Slottet" },
+  { key: "left_wing", label: "Vänster kant" },
+  { key: "right_wing", label: "Höger kant" },
+  { key: "high_slot", label: "Centralt distans" },
+  { key: "left_point", label: "Vänster distans" },
+  { key: "right_point", label: "Höger distans" },
+  { key: "behind", label: "Bakom mål" },
+  { key: "own_half", label: "Egen planhalva" },
+];
+
+/** Gränser i meter, används både för indelning och för att rita zonerna. */
+export const ZONE_GEOMETRY = {
+  goalLine: 36.5,
+  goalAreaX: 33.15,
+  goalAreaHalfW: 2.5,
+  nearX: 28,
+  nearHalfW: 4,
+  centre: 20,
+  farHalfW: 5,
+} as const;
+
+/** Speglar motståndarnas skott så att alla skott anfaller åt höger. */
+export function normalizeShot(x: number, y: number, side: "own" | "opp"): { x: number; y: number } {
+  return side === "own" ? { x, y } : { x: 40 - x, y: 20 - y };
+}
+
+/** Zon för en normaliserad position. Vänster = skyttens vänster (överkant i skissen). */
+export function shotZone(x: number, y: number): ShotZone {
+  const g = ZONE_GEOMETRY;
+  const dy = Math.abs(y - 10);
+  const left = y < 10;
+  if (x < g.centre) return "own_half";
+  if (x > g.goalLine) return "behind";
+  if (x >= g.goalAreaX && dy <= g.goalAreaHalfW) return "goal_area";
+  if (x >= g.nearX) return dy <= g.nearHalfW ? "slot" : left ? "left_wing" : "right_wing";
+  return dy <= g.farHalfW ? "high_slot" : left ? "left_point" : "right_point";
+}
+
+export interface ZoneStat {
+  key: ShotZone;
+  label: string;
+  shots: number;
+  onGoal: number;
+  goals: number;
+  /** Andel av alla skott med position. */
+  share: number;
+  /** Mål per skott i zonen. */
+  goalPct: number;
+}
+
+export function zoneStats(shots: ShotPoint[]): ZoneStat[] {
+  const placed = shots.filter((s) => s.zone);
+  return SHOT_ZONES.map(({ key, label }) => {
+    const z = placed.filter((s) => s.zone === key);
+    const goals = z.filter((s) => s.outcome === "goal").length;
+    const onGoal = z.filter((s) => s.outcome === "goal" || s.outcome === "saved").length;
+    return {
+      key,
+      label,
+      shots: z.length,
+      onGoal,
+      goals,
+      share: placed.length ? (z.length / placed.length) * 100 : 0,
+      goalPct: z.length ? (goals / z.length) * 100 : 0,
+    };
+  });
+}
+
+export function toShotPoint(t: StatTag): ShotPoint {
+  const o = t.attributes?.outcome;
+  const outcome = outcomeType(o) ? (o as ShotOutcome) : null;
+  const base: ShotPoint = {
+    id: t.id,
+    gameId: t.game_id,
+    side: t.side,
+    outcome,
+    playerId: t.side === "own" ? t.players.find((p) => p.role === "primary")?.player_id : undefined,
+  };
+  if (t.x_m == null || t.y_m == null) return base;
+  const n = normalizeShot(Number(t.x_m), Number(t.y_m), t.side);
+  return { ...base, x: n.x, y: n.y, zone: shotZone(n.x, n.y) };
 }
 
 // Ett id som inte finns bland kedjorna: +/- räknas ändå via spelarna på plan,
@@ -165,7 +281,7 @@ export function buildVideoGameStats(
     const timestamp = Math.round(t.video_t * 1000);
 
     if (t.type_key === "shot") {
-      const type = SHOT_OUTCOME[t.attributes?.outcome ?? ""];
+      const type = outcomeType(t.attributes?.outcome);
       if (!type) continue;
       const situation = toSituation(t);
       const assists = own ? t.players.filter((p) => p.role === "secondary").map((p) => p.player_id).slice(0, 2) : [];
@@ -205,7 +321,7 @@ export function buildVideoGameStats(
         team,
         period,
         playerId: own ? primary : undefined,
-        duration: PENALTY_MINUTES[t.attributes?.minutes ?? ""] ?? 2,
+        duration: (Object.prototype.hasOwnProperty.call(PENALTY_MINUTES, t.attributes?.minutes ?? "") ? PENALTY_MINUTES[t.attributes!.minutes] : 2),
         timestamp,
       });
       if (own && primary) ps(primary).penalties++;
@@ -231,6 +347,7 @@ export function summarizeTags(tags: StatTag[], types: StatTagType[]): VideoTagSt
   const typeStats = new Map<string, VideoTagTypeStat>();
   const players = new Map<string, VideoTagPlayerStat>();
   let shotsWithoutOutcome = 0;
+  const shots: ShotPoint[] = [];
 
   const player = (id: string) => {
     let p = players.get(id);
@@ -271,7 +388,10 @@ export function summarizeTags(tags: StatTag[], types: StatTagType[]): VideoTagSt
         else opt.opp++;
       }
     }
-    if (t.type_key === "shot" && !SHOT_OUTCOME[t.attributes?.outcome ?? ""]) shotsWithoutOutcome++;
+    if (t.type_key === "shot") {
+      if (!outcomeType(t.attributes?.outcome)) shotsWithoutOutcome++;
+      shots.push(toShotPoint(t));
+    }
 
     // Spelare finns bara för vårt lag; för motståndarnas taggar är det
     // t.ex. vår blockerare (involved) som räknas.
@@ -297,6 +417,7 @@ export function summarizeTags(tags: StatTag[], types: StatTagType[]): VideoTagSt
   const order = (k: string) => byKey.get(k)?.sort ?? 999;
   return {
     tagCount: tags.length,
+    shots,
     types: [...typeStats.values()].sort((a, b) => order(a.key) - order(b.key)),
     players: [...players.values()],
     shotsWithoutOutcome,
@@ -309,8 +430,10 @@ export function mergeTagStats(list: VideoTagStats[]): VideoTagStats {
   const players = new Map<string, VideoTagPlayerStat>();
   let tagCount = 0;
   let shotsWithoutOutcome = 0;
+  const shots: ShotPoint[] = [];
   for (const s of list) {
     tagCount += s.tagCount;
+    shots.push(...(s.shots ?? []));
     shotsWithoutOutcome += s.shotsWithoutOutcome;
     for (const t of s.types) {
       const cur = types.get(t.key);
@@ -347,5 +470,5 @@ export function mergeTagStats(list: VideoTagStats[]): VideoTagStats {
       for (const [k, v] of Object.entries(p.detail)) cur.detail[k] = (cur.detail[k] ?? 0) + v;
     }
   }
-  return { tagCount, types: [...types.values()], players: [...players.values()], shotsWithoutOutcome };
+  return { tagCount, shots, types: [...types.values()], players: [...players.values()], shotsWithoutOutcome };
 }

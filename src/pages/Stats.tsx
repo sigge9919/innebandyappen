@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { BarChart3, Users, TrendingUp, Link2, Filter, X, ClipboardList, Film } from 'lucide-react';
 import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
+import { ShotMap } from '@/components/video/ShotMap';
 import { mergeTagStats } from '@/lib/video/gameStats';
 import { getFinishedGames } from '@/lib/seasonStats';
 import { SeasonPlayerStats } from '@/components/stats/SeasonPlayerStats';
@@ -156,7 +157,15 @@ export default function Stats() {
                     Inga matcher använder videotaggning som statistikkälla. Välj det under Videoanalys för en match.
                   </p>
                 ) : (
-                  <VideoTagStatsView stats={videoTagStats} players={players} gamesCount={videoGames.length} />
+                  <div className="space-y-6">
+                    {videoTagStats.shots.length > 0 && (
+                      <div>
+                        <h3 className="mb-2 font-semibold">Skottkarta</h3>
+                        <ShotMap shots={videoTagStats.shots} players={players} />
+                      </div>
+                    )}
+                    <VideoTagStatsView stats={videoTagStats} players={players} gamesCount={videoGames.length} />
+                  </div>
                 )}
               </div>
             ) : (

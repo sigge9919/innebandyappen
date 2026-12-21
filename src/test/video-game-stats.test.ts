@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildVideoGameStats, matchLine, mergeTagStats, toSituation, type StatTag, type StatTagType } from "@/lib/video/gameStats";
+import { buildVideoGameStats, matchLine, mergeTagStats, normalizeShot, shotZone, toSituation, zoneStats, type StatTag, type StatTagType } from "@/lib/video/gameStats";
 import { withVideoStats, stripVideoOwned } from "@/lib/video/applyVideoStats";
 import { aggregateGoalieStats, aggregatePlayerStats, aggregateTeamStats } from "@/lib/seasonStats";
 import { calculateLineStats, calculateTeamStats } from "@/lib/gameStorage";
@@ -167,5 +167,40 @@ describe("videotaggar som matchstatistik", () => {
     expect(toSituation({ own_skaters: null, opp_skaters: null, own_goalie: null, opp_goalie: null })).toBe("5v5");
     expect(matchLine(["a", "f"], [line1, line2])).toBeUndefined();
     expect(matchLine(["a", "b", "f"], [line1, line2])).toBe("L1");
+  });
+
+  it("skottpositioner, spegling och zoner", () => {
+    expect(shotZone(35, 10)).toBe("goal_area");
+    expect(shotZone(30, 12)).toBe("slot");
+    expect(shotZone(30, 2)).toBe("left_wing");
+    expect(shotZone(30, 18)).toBe("right_wing");
+    expect(shotZone(24, 10)).toBe("high_slot");
+    expect(shotZone(24, 1)).toBe("left_point");
+    expect(shotZone(24, 19)).toBe("right_point");
+    expect(shotZone(38, 10)).toBe("behind");
+    expect(shotZone(10, 10)).toBe("own_half");
+    // Motståndarskott vid vårt mål blir ett skott från slottet, spegelvänt.
+    expect(normalizeShot(9, 8, "opp")).toEqual({ x: 31, y: 12 });
+
+    const positioned: StatTag[] = [
+      tag({ attributes: { outcome: "goal" }, x_m: 35, y_m: 10, players: [{ player_id: "a", role: "primary" }] }),
+      tag({ attributes: { outcome: "saved" }, x_m: 30, y_m: 10 }),
+      tag({ attributes: { outcome: "wide" }, x_m: 30, y_m: 11 }),
+      tag({ attributes: {}, x_m: 24, y_m: 10 }),
+      tag({ attributes: { outcome: "blocked" } }),
+      tag({ side: "opp", attributes: { outcome: "goal" }, x_m: 5, y_m: 10 }),
+    ];
+    const s = buildVideoGameStats(baseGame, positioned, types).tagStats;
+    expect(s.shots).toHaveLength(6);
+    expect(s.shots[0]).toMatchObject({ outcome: "goal", playerId: "a", zone: "goal_area" });
+    expect(s.shots[3].outcome).toBeNull();
+    expect(s.shots[4].zone).toBeUndefined();
+    expect(s.shots[5]).toMatchObject({ side: "opp", x: 35, y: 10, zone: "goal_area" });
+
+    const own = zoneStats(s.shots.filter((x) => x.side === "own"));
+    const slot = own.find((z) => z.key === "slot")!;
+    expect(slot).toMatchObject({ shots: 2, onGoal: 1, goals: 0, share: 50 });
+    expect(own.find((z) => z.key === "goal_area")).toMatchObject({ shots: 1, goals: 1, goalPct: 100, share: 25 });
+    expect(mergeTagStats([s, s]).shots).toHaveLength(12);
   });
 });

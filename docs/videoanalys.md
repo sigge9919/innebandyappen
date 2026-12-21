@@ -50,7 +50,13 @@ Period, spelsituation (5 mot 5, PP, BP, 6 mot 5) och vilka som var på plan komm
 
 Alla övriga taggar (bollvinster, bolltapp, zoninträden, uppspel, tekningar m.m.) visas under **Videotaggar**: per match, i fliken Videotaggar under Statistik (lag och per spelare) och på spelarsidan. Bara matcher med videotaggning som källa räknas in.
 
-I databasen: kolumnen `games.stats_source` (`live`/`video`) och RPC:n `video_stat_tags(game_ids)` som hämtar godkända taggar med spelare och på plan-spelare (RLS gäller).
+### Skottkarta och skottzoner
+
+Skottens position sparas när man klickar på planen i taggningen (x/y i meter, vårt lag anfaller åt höger). Skottkartan visar varje skott färgat efter utfall (mål, räddning, utanför, blockerat, utan utfall) och andelen skott per zon, med skott på mål, mål och målprocent per zon. Den finns i matchen, under Statistik → Videotaggar (hela laget, filtrerbar per spelare och för motståndarnas skott) och på spelarsidan. Motståndarnas skott speglas så att alla zoner jämförs åt samma håll.
+
+Zoner: Målområdet, Slottet (inom ca 8,5 m från mållinjen och 4 m från mitten), Vänster/Höger kant, Centralt distans, Vänster/Höger distans (fram till mittlinjen), Bakom mål och Egen planhalva. Vänster/höger är sett från skytten. Skott utan position räknas i totalen men inte i zonerna; taggningen påminner om att klicka ut positionen.
+
+I databasen: kolumnen `games.stats_source` (`live`/`video`) och RPC:n `video_stat_tags(game_ids)` som hämtar godkända taggar med position, spelare och på plan-spelare (RLS gäller).
 
 ## Behörighet
 

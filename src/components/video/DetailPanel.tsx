@@ -183,6 +183,12 @@ export function DetailPanel({
         </div>
       )}
 
+      {isShot && event.x_m == null && (
+        <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200">
+          Klicka på planen där skottet togs – annars kommer det inte med i skottkartan.
+        </div>
+      )}
+
       {isShot && !outcome && (
         <div className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-xs text-amber-200">
           Välj utfall – skott utan utfall räknas inte i matchstatistiken.

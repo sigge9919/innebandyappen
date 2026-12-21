@@ -33,12 +33,13 @@ import { GoalieSelector } from '@/components/games/GoalieSelector';
 import { GameMediaSection } from '@/components/games/GameMediaSection';
 import { StatsSourceCard } from '@/components/video/StatsSourceCard';
 import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
+import { ShotMap } from '@/components/video/ShotMap';
 import { useTeam } from '@/contexts/TeamContext';
 import { canEditVideo } from '@/lib/video/db';
 import { Period, Team, TeamStats, GameSituation } from '@/types/game';
 import { format } from 'date-fns';
 import { sv } from 'date-fns/locale';
-import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon, Film } from 'lucide-react';
+import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon, Film, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function GameDetail() {
@@ -457,6 +458,12 @@ export default function GameDetail() {
                 onUpdateStats={fromVideo ? () => {} : handleUpdateTeamStats}
               />
             </CollapsibleSection>
+
+            {fromVideo && game.videoTagStats && game.videoTagStats.shots.length > 0 && (
+              <CollapsibleSection title="Skottkarta" icon={<Target className="h-5 w-5" />}>
+                <ShotMap shots={game.videoTagStats.shots} players={players} />
+              </CollapsibleSection>
+            )}
 
             {fromVideo && game.videoTagStats && (
               <CollapsibleSection title="Videotaggar" icon={<Film className="h-5 w-5" />}>
