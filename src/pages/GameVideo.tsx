@@ -8,6 +8,8 @@ import { db, must } from "@/lib/video/db";
 import { gameDate, gameTitle } from "@/lib/video/format";
 import type { Video, VideoGame } from "@/lib/video/types";
 import { useVideoTeam } from "@/lib/video/useVideoTeam";
+import { useGameDetail } from "@/hooks/useEnhancedGames";
+import { StatsSourceCard } from "@/components/video/StatsSourceCard";
 
 const SOURCES: { value: Video["source_type"]; label: string }[] = [
   { value: "unknown", label: "Vet ej" },
@@ -24,6 +26,7 @@ export default function GameVideo() {
   const [videos, setVideos] = useState<Video[]>([]);
   const [source, setSource] = useState<Video["source_type"]>("unknown");
   const [error, setError] = useState<string | null>(null);
+  const stats = useGameDetail(gameId);
 
   const load = useCallback(async () => {
     const [g, v] = await Promise.all([
@@ -122,6 +125,10 @@ export default function GameVideo() {
                 </div>
               )}
             </section>
+
+            {stats.game && (
+              <StatsSourceCard game={stats.game} teamId={team.id} canEdit={canEdit} onChange={stats.setStatsSource} />
+            )}
 
             <section>
               <h2 className="text-lg font-semibold">Femmor</h2>

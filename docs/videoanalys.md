@@ -26,6 +26,38 @@ Kortkommandon i taggningen:
 | Ctrl/Cmd + Z | Ångra senaste taggen |
 | Esc | Stäng detaljpanelen |
 
+## Statistik från videotaggning
+
+Varje match har en statistikkälla som väljs under **Videoanalys** för matchen eller i matchens efterhandsvy:
+
+- **Livestatistik** (standard): det som registrerades under matchen.
+- **Videotaggning**: matchens statistik räknas fram ur taggarna och ersätter livestatistiken i matchen, i lagstatistiken, trender, femmor och spelarstatistiken (även på spelarsidan och i spelarportalen).
+
+Livestatistiken raderas aldrig. Den ligger kvar i `games.events` m.fl. och används igen om man byter tillbaka. Medan videotaggning är vald sparas inga ändringar av mål, skott, utvisningar eller spelarstatistik från matchsidan, så livedatan inte skrivs över.
+
+Så räknas taggarna:
+
+| Tagg | Blir |
+| --- | --- |
+| Skott, utfall Mål | Mål (skytt = spelaren, upp till två assist) |
+| Skott, utfall Räddning | Skott på mål |
+| Skott, utfall Utanför | Skott utanför |
+| Skott, utfall Blockerat | Blockerat skott; för motståndarskott räknas vår blockerare |
+| Skott utan utfall | Räknas inte (varnas i taggningen) |
+| Utvisning | Utvisning med minuter (2, 2+2, 5, 10) |
+
+Period, spelsituation (5 mot 5, PP, BP, 6 mot 5) och vilka som var på plan kommer från taggens sammanhang, så +/- och målvaktsstatistik räknas automatiskt. Kedjestatistiken knyts till den femma i matchuppställningen som bäst matchar spelarna på plan.
+
+Alla övriga taggar (bollvinster, bolltapp, zoninträden, uppspel, tekningar m.m.) visas under **Videotaggar**: per match, i fliken Videotaggar under Statistik (lag och per spelare) och på spelarsidan. Bara matcher med videotaggning som källa räknas in.
+
+### Skottkarta och skottzoner
+
+Skottens position sparas när man klickar på planen i taggningen (x/y i meter, vårt lag anfaller åt höger). Skottkartan visar varje skott färgat efter utfall (mål, räddning, utanför, blockerat, utan utfall) och andelen skott per zon, med skott på mål, mål och målprocent per zon. Den finns i matchen, under Statistik → Videotaggar (hela laget, filtrerbar per spelare och för motståndarnas skott) och på spelarsidan. Motståndarnas skott speglas så att alla zoner jämförs åt samma håll.
+
+Zoner: Målområdet, Slottet (inom ca 8,5 m från mållinjen och 4 m från mitten), Vänster/Höger kant, Centralt distans, Vänster/Höger distans (fram till mittlinjen), Bakom mål och Egen planhalva. Vänster/höger är sett från skytten. Skott utan position räknas i totalen men inte i zonerna; taggningen påminner om att klicka ut positionen.
+
+I databasen: kolumnen `games.stats_source` (`live`/`video`) och RPC:n `video_stat_tags(game_ids)` som hämtar godkända taggar med position, spelare och på plan-spelare (RLS gäller).
+
 ## Behörighet
 
 - Huvudtränare, assisterande tränare och statistikansvarig kan ladda upp, tagga och ändra. Databasen kräver samma sak (`is_coach`).

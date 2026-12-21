@@ -23,12 +23,18 @@ export function Rink({
   onPick,
   className = "",
   showZones = true,
+  children,
+  viewBox,
 }: {
   points?: RinkPoint[];
   selected?: { x: number; y: number } | null;
   onPick?: (x: number, y: number) => void;
   className?: string;
   showZones?: boolean;
+  /** Extra SVG-innehåll i planens koordinater (meter), ritas ovanpå markeringarna. */
+  children?: React.ReactNode;
+  /** Visa bara en del av planen, t.ex. anfallshalvan. */
+  viewBox?: string;
 }) {
   function handleClick(e: React.MouseEvent<SVGSVGElement>) {
     if (!onPick) return;
@@ -45,7 +51,7 @@ export function Rink({
   const stroke = "#94a3b8";
   return (
     <svg
-      viewBox={`-0.5 -0.5 ${W + 1} ${H + 1}`}
+      viewBox={viewBox ?? `-0.5 -0.5 ${W + 1} ${H + 1}`}
       className={`select-none ${onPick ? "cursor-crosshair" : ""} ${className}`}
       onClick={handleClick}
       role={onPick ? "button" : "img"}
@@ -79,6 +85,7 @@ export function Rink({
       <circle cx={W / 2} cy={1.5} r={0.15} fill={stroke} />
       <circle cx={W / 2} cy={H - 1.5} r={0.15} fill={stroke} />
 
+      {children}
       {points.map((p, i) => (
         <circle key={p.id ?? i} cx={p.x} cy={p.y} r={0.45} fill={p.color ?? "#2563eb"} opacity={0.75} />
       ))}

@@ -177,6 +177,28 @@ export function useTaggingData(gameId: string, videoId: string, settings: Analys
     }
   }, [set, fail]);
 
+  /** Lägger till eller tar bort en spelare i en roll som kan ha flera spelare (t.ex. assist). */
+  const toggleEventPlayer = useCallback(async (eventId: string, playerId: string, role: EventPlayer["role"], max = 2) => {
+    const s = ref.current;
+    const has = s.eventPlayers.some((p) => p.event_id === eventId && p.role === role && p.player_id === playerId);
+    const count = s.eventPlayers.filter((p) => p.event_id === eventId && p.role === role).length;
+    if (!has && count >= max) return;
+    try {
+      if (has) {
+        must(await db.from("event_players").delete().eq("event_id", eventId).eq("role", role).eq("player_id", playerId));
+      } else {
+        must(await db.from("event_players").insert({ event_id: eventId, player_id: playerId, role, team_id: s.game!.team_id }));
+      }
+      set((st) => ({
+        eventPlayers: has
+          ? st.eventPlayers.filter((p) => !(p.event_id === eventId && p.role === role && p.player_id === playerId))
+          : [...st.eventPlayers, { event_id: eventId, player_id: playerId, role }],
+      }));
+    } catch (e) {
+      fail(e);
+    }
+  }, [set, fail]);
+
   const updateClip = useCallback(async (event: TagEvent, start: number, end: number) => {
     if (!event.clip_id) return;
     set((s) => ({ events: s.events.map((e) => (e.id === event.id ? { ...e, clip_start_s: start, clip_end_s: end, clip_adjusted: true } : e)) }));
@@ -213,7 +235,7 @@ export function useTaggingData(gameId: string, videoId: string, settings: Analys
   }, [afterContextChange, fail]);
 
   const actions = useMemo(() => ({
-    createTag, updateEvent, deleteEvent, setEventPlayer, updateClip, fetchOnIce,
+    createTag, updateEvent, deleteEvent, setEventPlayer, toggleEventPlayer, updateClip, fetchOnIce,
     lineChange: (t: number, lineId: string | null, side: Side = "own") =>
       insertContext("line_changes", { video_t: round(t), line_id: lineId, side }),
     goalieChange: (t: number, playerId: string | null, side: Side = "own") =>
@@ -227,7 +249,7 @@ export function useTaggingData(gameId: string, videoId: string, settings: Analys
       insertContext("clock_anchors", { video_t: round(t), period, clock_s: clockS, kind }),
     deleteContext,
     clearError: () => set({ error: null }),
-  }), [createTag, updateEvent, deleteEvent, setEventPlayer, updateClip, fetchOnIce, insertContext, deleteContext, set]);
+  }), [createTag, updateEvent, deleteEvent, setEventPlayer, toggleEventPlayer, updateClip, fetchOnIce, insertContext, deleteContext, set]);
 
   return { ...state, actions };
 }

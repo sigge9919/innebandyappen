@@ -290,6 +290,8 @@ export function Workspace({ gameId, videoId }: { gameId: string; videoId: string
             currentTime={t}
             onUpdate={(patch) => actions.updateEvent(selected.id, patch as Parameters<typeof actions.updateEvent>[1])}
             onSetPlayer={(pid) => actions.setEventPlayer(selected.id, pid)}
+            onSetRolePlayer={(pid, role) => actions.setEventPlayer(selected.id, pid, role)}
+            onToggleAssist={(pid) => actions.toggleEventPlayer(selected.id, pid, "secondary", 2)}
             onDelete={() => {
               actions.deleteEvent(selected.id);
               setSelectedId(null);

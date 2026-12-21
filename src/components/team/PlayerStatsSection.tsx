@@ -2,6 +2,9 @@ import { Player } from '@/types';
 import { EnhancedGame } from '@/types/game';
 import { aggregatePlayerStats, aggregateGoalieStats, getFinishedGames } from '@/lib/seasonStats';
 import { Card, CardContent } from '@/components/ui/card';
+import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
+import { ShotMap } from '@/components/video/ShotMap';
+import { mergeTagStats } from '@/lib/video/gameStats';
 import {
   Table,
   TableBody,
@@ -16,7 +19,7 @@ interface PlayerStatsSectionProps {
   games: EnhancedGame[];
 }
 
-export function PlayerStatsSection({ player, games }: PlayerStatsSectionProps) {
+function MatchStats({ player, games }: PlayerStatsSectionProps) {
   const finishedGames = getFinishedGames(games);
   const isGoalie = player.positions?.includes('Goalkeeper');
   
@@ -190,6 +193,34 @@ export function PlayerStatsSection({ player, games }: PlayerStatsSectionProps) {
           </Table>
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+export function PlayerStatsSection({ player, games }: PlayerStatsSectionProps) {
+  // Taggstatistik från matcher där videotaggningen är statistikkälla.
+  const videoGames = getFinishedGames(games).filter(g => g.statsSource === 'video' && g.videoTagStats);
+  const tagStats = videoGames.length ? mergeTagStats(videoGames.map(g => g.videoTagStats!)) : null;
+  const hasTags = !!tagStats?.players.some(p => p.playerId === player.id);
+  const hasShots = !!tagStats?.shots.some(s => s.side === 'own' && s.playerId === player.id);
+
+  return (
+    <div className="space-y-4">
+      <MatchStats player={player} games={games} />
+      {tagStats && hasTags && (
+        <Card>
+          <CardContent className="pt-6">
+            <h3 className="mb-3 font-semibold">Videotaggar</h3>
+            <VideoTagStatsView stats={tagStats} players={[player]} onlyPlayerId={player.id} gamesCount={videoGames.length} />
+            {hasShots && (
+              <div className="mt-4">
+                <h3 className="mb-2 font-semibold">Skottkarta</h3>
+                <ShotMap shots={tagStats.shots} players={[player]} fixedPlayerId={player.id} />
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </div>
   );
 }

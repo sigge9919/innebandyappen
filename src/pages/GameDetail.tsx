@@ -31,10 +31,15 @@ import { SpecialTeamsSummary } from '@/components/games/SpecialTeamsSummary';
 import { CollapsibleSection } from '@/components/games/CollapsibleSection';
 import { GoalieSelector } from '@/components/games/GoalieSelector';
 import { GameMediaSection } from '@/components/games/GameMediaSection';
+import { StatsSourceCard } from '@/components/video/StatsSourceCard';
+import { VideoTagStatsView } from '@/components/video/VideoTagStatsView';
+import { ShotMap } from '@/components/video/ShotMap';
+import { useTeam } from '@/contexts/TeamContext';
+import { canEditVideo } from '@/lib/video/db';
 import { Period, Team, TeamStats, GameSituation } from '@/types/game';
 import { format } from 'date-fns';
 import { sv } from 'date-fns/locale';
-import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon, Film } from 'lucide-react';
+import { ArrowLeft, Play, MapPin, Calendar, Trophy, BarChart3, Zap, CircleDot, AlertOctagon, User, TrendingUp, FileText, ChevronRight, Square, Shield, Settings, LayoutGrid, Image as ImageIcon, Film, Target } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export default function GameDetail() {
@@ -74,7 +79,9 @@ export default function GameDetail() {
     updateTeamPeriodStats,
     addGameMedia,
     removeGameMedia,
+    setStatsSource,
   } = useGameDetail(gameId || '');
+  const { activeTeam, activeRole } = useTeam();
 
   if (!game) {
     return (
@@ -91,6 +98,7 @@ export default function GameDetail() {
     );
   }
 
+  const fromVideo = game.statsSource === 'video';
   const squadPlayers = players.filter(p => game.squadPlayerIds.includes(p.id));
   const squadGoalies = squadPlayers.filter(p => p.positions?.includes('Goalkeeper'));
   const canStartGame = game.squadPlayerIds.length > 0;
@@ -310,6 +318,13 @@ export default function GameDetail() {
               </div>
             )}
 
+            {fromVideo && (
+              <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm">
+                Matchen använder videotaggning som statistikkälla, så det som registreras här sparas inte.
+                Byt till livestatistik under Videoanalys för att registrera live.
+              </div>
+            )}
+
             {/* Main Content: Tracking or Stats */}
             {liveView === 'tracking' ? (
               <LiveTracking
@@ -415,6 +430,23 @@ export default function GameDetail() {
               </p>
             </div>
 
+            {activeTeam && (
+              <StatsSourceCard
+                game={game}
+                teamId={activeTeam.id}
+                canEdit={canEditVideo(activeRole)}
+                onChange={setStatsSource}
+              />
+            )}
+
+            {fromVideo && (
+              <div className="rounded-md border border-primary/40 bg-primary/10 px-3 py-2 text-sm">
+                Statistiken nedan kommer från videotaggningen. Ändra den i{' '}
+                <button className="underline" onClick={() => navigate(`/games/${gameId}/video`)}>videoanalysen</button>
+                {' '}eller byt tillbaka till livestatistik.
+              </div>
+            )}
+
             <CollapsibleSection title="Lagstatistik" icon={<BarChart3 className="h-5 w-5" />}>
               <PostGameTeamStats
                 homeTeamName="Vårt lag"
@@ -423,9 +455,21 @@ export default function GameDetail() {
                 getOpponentStats={getOpponentStats}
                 homeScore={game.ourScore}
                 opponentScore={game.opponentScore}
-                onUpdateStats={handleUpdateTeamStats}
+                onUpdateStats={fromVideo ? () => {} : handleUpdateTeamStats}
               />
             </CollapsibleSection>
+
+            {fromVideo && game.videoTagStats && game.videoTagStats.shots.length > 0 && (
+              <CollapsibleSection title="Skottkarta" icon={<Target className="h-5 w-5" />}>
+                <ShotMap shots={game.videoTagStats.shots} players={players} />
+              </CollapsibleSection>
+            )}
+
+            {fromVideo && game.videoTagStats && (
+              <CollapsibleSection title="Videotaggar" icon={<Film className="h-5 w-5" />}>
+                <VideoTagStatsView stats={game.videoTagStats} players={players} />
+              </CollapsibleSection>
+            )}
 
             {(() => {
               const specialTeams = getSpecialTeamsStats();
@@ -449,7 +493,7 @@ export default function GameDetail() {
                 playerStats={game.playerStats}
                 teamStats={getHomeStats()}
                 activeGoalieId={game.activeGoalieId || game.startingGoalieId}
-                onUpdatePlayerStat={updatePlayerStat}
+                onUpdatePlayerStat={fromVideo ? () => {} : updatePlayerStat}
               />
             </CollapsibleSection>
 
@@ -468,6 +512,7 @@ export default function GameDetail() {
               />
             </CollapsibleSection>
 
+            {!fromVideo && (<>
             <CollapsibleSection title="Måldetaljer" icon={<CircleDot className="h-5 w-5 text-success" />} defaultOpen={false}>
               <GoalDetailsEditor
                 goalEvents={game.events.filter(e => e.type === 'goal')}
@@ -483,6 +528,7 @@ export default function GameDetail() {
                 onAssignPenaltyPlayer={assignPenaltyPlayer}
               />
             </CollapsibleSection>
+            </>)}
 
             <CollapsibleSection title="Media" icon={<ImageIcon className="h-5 w-5" />} defaultOpen={false}>
               <GameMediaSection

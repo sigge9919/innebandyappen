@@ -28,6 +28,8 @@ import {
 } from '@/lib/gameStorage';
 import { supabase } from '@/integrations/supabase/client';
 import { useTeam } from '@/contexts/TeamContext';
+import { applyVideoStats, stripVideoOwned } from '@/lib/video/applyVideoStats';
+import { db as videoDb } from '@/lib/video/db';
 
 export function useEnhancedGames(seasonId?: string | null) {
   const [games, setGames] = useState<EnhancedGame[]>([]);
@@ -39,8 +41,12 @@ export function useEnhancedGames(seasonId?: string | null) {
     let query = supabase.from('games').select('*').eq('team_id', activeTeam.id);
     if (effectiveSeasonId) query = query.eq('season_id', effectiveSeasonId);
     const { data } = await query;
-    setGames((data ?? []).map(dbToEnhancedGame));
+    const loaded = await applyVideoStats((data ?? []).map(dbToEnhancedGame), activeTeam.id);
+    setGames(loaded);
   }, [activeTeam, effectiveSeasonId]);
+
+  const gamesRef = useRef<EnhancedGame[]>([]);
+  useEffect(() => { gamesRef.current = games; }, [games]);
 
   useEffect(() => { refresh(); }, [refresh]);
 
@@ -53,7 +59,12 @@ export function useEnhancedGames(seasonId?: string | null) {
   }, [activeTeam, effectiveSeasonId, refresh]);
 
   const updateEnhancedGame = useCallback(async (id: string, updates: Partial<EnhancedGame>) => {
-    await supabase.from('games').update(enhancedGameUpdatesToDb(updates)).eq('id', id);
+    // Matcher med videotaggning som källa: livestatistiken får inte skrivas över.
+    const current = gamesRef.current.find(g => g.id === id);
+    const source = updates.statsSource ?? current?.statsSource;
+    const safe = source === 'video' ? stripVideoOwned(updates) : updates;
+    const row = enhancedGameUpdatesToDb(safe);
+    if (Object.keys(row).length > 0) await supabase.from('games').update(row).eq('id', id);
     refresh();
   }, [refresh]);
 
@@ -74,7 +85,7 @@ export function useGameDetail(gameId: string) {
 
   const refresh = useCallback(async () => {
     const { data } = await supabase.from('games').select('*').eq('id', gameId).single();
-    const g = data ? dbToEnhancedGame(data) : null;
+    const g = data ? (await applyVideoStats([dbToEnhancedGame(data)], data.team_id))[0] : null;
     setGame(g);
     gameRef.current = g;
   }, [gameId]);
@@ -82,7 +93,11 @@ export function useGameDetail(gameId: string) {
   useEffect(() => { refresh(); }, [refresh]);
 
   // Save full game state helper — optimistically merges into local state via ref
-  const saveGame = useCallback(async (updates: Partial<EnhancedGame>) => {
+  const saveGame = useCallback(async (input: Partial<EnhancedGame>) => {
+    // Matcher med videotaggning som källa: statistiken kommer från taggarna och
+    // livestatistiken i databasen ska ligga kvar orörd.
+    const updates = gameRef.current?.statsSource === 'video' ? stripVideoOwned(input) : input;
+    if (Object.keys(updates).length === 0) return;
     // Merge into ref so rapid sequential calls see each other's changes
     if (gameRef.current) {
       const merged = { ...gameRef.current, ...updates };
@@ -225,6 +240,13 @@ export function useGameDetail(gameId: string) {
     return calculateSpecialTeamsStats(game.events, game.penalties || [], 'home');
   }, [game]);
 
+  /** Byter statistikkälla och laddar om matchen så att rätt statistik visas. */
+  const setStatsSource = useCallback(async (statsSource: 'live' | 'video') => {
+    const { error } = await videoDb.from('games').update({ stats_source: statsSource }).eq('id', gameId);
+    if (error) throw error;
+    await refresh();
+  }, [gameId, refresh]);
+
   const updateNotes = useCallback((notes: EnhancedGame['notes']) => saveGame({ notes }), [saveGame]);
 
   const addGameMedia = useCallback((media: GameMedia) => {
@@ -339,6 +361,6 @@ export function useGameDetail(gameId: string) {
     getPeriodStats, getLineStats, getSpecialTeamsStats,
     updateNotes, updatePlayerStat, assignBlockedShot,
     updateGoalDetails, assignPenaltyPlayer, updateTeamPeriodStats,
-    addGameMedia, removeGameMedia,
+    addGameMedia, removeGameMedia, setStatsSource,
   };
 }

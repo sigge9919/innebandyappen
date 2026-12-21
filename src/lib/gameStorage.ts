@@ -42,6 +42,7 @@ export function dbToEnhancedGame(row: any): EnhancedGame {
     notes: row.notes,
     mediaFiles: row.media_files ?? [],
     categories: row.categories ?? [],
+    statsSource: row.stats_source === 'video' ? 'video' : 'live',
   };
 }
 
@@ -92,6 +93,7 @@ export function enhancedGameUpdatesToDb(u: Partial<EnhancedGame>) {
   if (u.notes !== undefined) r.notes = u.notes;
   if (u.mediaFiles !== undefined) r.media_files = u.mediaFiles;
   if (u.categories !== undefined) r.categories = u.categories;
+  if (u.statsSource !== undefined) r.stats_source = u.statsSource;
   return r;
 }
 
